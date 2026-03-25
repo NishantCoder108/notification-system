@@ -7,13 +7,8 @@ use tokio::net::TcpListener;
 use tracing::{info, Level};
 use tracing_subscriber;
 
-pub mod handlers;
-pub use handlers::*;
-
-pub struct AppState {
-    
-    db: Mutex<HashMap<String, OrderRequest>>,
-}
+use api::{AppState, RedisQueue};
+use api::handlers::api::*;
 
 #[tokio::main]
 async fn main() {
@@ -21,8 +16,12 @@ async fn main() {
         .with_max_level(Level::INFO)
         .init();
 
+    let redis_url = std::env::var("REDIS_URL").unwrap_or_else(|_| "redis://127.0.0.1:6379".to_string());
+    let queue = RedisQueue::new(&redis_url, "order_queue").expect("Failed to connect to Redis");
+
     let app_state = Arc::new(AppState {
         db: Mutex::new(HashMap::new()),
+        queue,
     });
 
     let app = Router::new()

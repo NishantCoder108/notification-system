@@ -5,8 +5,8 @@ This is a Rust-based notification system that uses Redis as a message queue for 
 ## Architecture
 
 - **API Server**: Handles HTTP requests and pushes orders to Redis queue
-- **Redis Queue**: Stores orders for asynchronous processing
-- **Worker**: Processes orders from the queue
+- **Redis Queue**: Stores orders for asynchronous processing  
+- **Worker**: Separate process that processes orders from the queue
 
 ## Setup
 
@@ -34,8 +34,28 @@ This is a Rust-based notification system that uses Redis as a message queue for 
 
 3. **Run the Worker** (in a separate terminal):
    ```bash
-   cargo run -p api --bin worker
+   cargo run -p worker
    ```
+
+## Project Structure
+
+```
+notification-system/
+├── api/                    # API server package
+│   ├── src/
+│   │   ├── lib.rs         # Library exports
+│   │   ├── main.rs        # API server entry point
+│   │   ├── handlers/      # HTTP request handlers
+│   │   └── queue.rs       # Redis queue implementation
+│   └── Cargo.toml
+├── worker/                 # Worker process package
+│   ├── src/
+│   │   └── main.rs        # Worker entry point
+│   └── Cargo.toml
+├── shared/                 # Shared code (if needed)
+├── Cargo.toml             # Workspace configuration
+└── README.md
+```
 
 ## API Endpoints
 
@@ -63,7 +83,7 @@ GET /health
    - Stored in the in-memory database
    - Pushed to the Redis queue (`order_queue`)
 
-2. The worker continuously:
+2. The worker process (running separately) continuously:
    - Pops orders from the queue
    - Processes them (simulated with a 2-second delay)
    - Logs the processing result
@@ -94,17 +114,27 @@ The Redis queue implementation provides:
 
 ## Development
 
-### Project Structure
+### Building Individual Packages
 
+```bash
+# Build API server
+cargo build -p api
+
+# Build worker
+cargo build -p worker
+
+# Build all packages
+cargo build
 ```
-api/
-├── src/
-│   ├── main.rs          # API server entry point
-│   ├── handlers/        # HTTP request handlers
-│   ├── queue.rs         # Redis queue implementation
-│   └── bin/
-│       └── worker.rs     # Worker process entry point
-└── Cargo.toml
+
+### Testing
+
+```bash
+# Test API server
+cargo test -p api
+
+# Test worker
+cargo test -p worker
 ```
 
 ### Adding New Queue Types
@@ -112,8 +142,8 @@ api/
 To add new types to the queue:
 
 1. Ensure the type implements `Serialize` and `Deserialize`
-2. Add appropriate queue methods in `queue.rs`
-3. Update the worker logic to handle the new type
+2. Add appropriate queue methods in `api/src/queue.rs`
+3. Update the worker logic in `worker/src/main.rs` to handle the new type
 
 ### Monitoring
 
@@ -127,6 +157,13 @@ redis-cli LLEN order_queue
 redis-cli LRANGE order_queue 0 -1
 ```
 
+## Benefits of Separate Worker Process
+
+1. **Scalability**: Worker can be scaled independently from the API
+2. **Reliability**: If the worker crashes, the API continues accepting requests
+3. **Resource Isolation**: Worker can be resource-intensive without affecting API performance
+4. **Independent Deployment**: Worker can be deployed on separate machines
+
 ## Future Enhancements
 
 - Add database persistence
@@ -135,3 +172,5 @@ redis-cli LRANGE order_queue 0 -1
 - Support multiple queue types
 - Add order status tracking
 - Implement dead letter queue
+- Add worker health checks
+- Support multiple worker instances
