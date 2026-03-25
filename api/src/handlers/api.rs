@@ -1,10 +1,7 @@
 use std::sync::Arc;
-
+use redis::AsyncCommands;
 use axum::{
-    Json,
-    extract::State,
-    http::StatusCode,
-    response::{IntoResponse, Response},
+    Json, debug_handler, extract::State, http::StatusCode, response::{IntoResponse, Response}
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -31,6 +28,7 @@ pub async fn health_check() -> Result<Json<HealthResponse>, AppError> {
     }))
 }
 
+#[debug_handler]
 pub async fn create_order(
     State(app_state): State<Arc<AppState>>,
     Json(payload): Json<OrderRequest>,
@@ -46,13 +44,32 @@ pub async fn create_order(
     }
 
     //store at in-memory database
-    let mut db = app_state.db.lock().unwrap();
-    db.insert(payload.user_id.clone(), payload.clone());
-
+    {
+        let mut db = app_state.db.lock().unwrap();
+        db.insert(payload.user_id.clone(), payload.clone());
+    }
 
     //send notification to message queue
-    //for now, we will just log the message
-    println!("Order created: {:?}", payload);
+    // if let Err(e) = app_state.queue.push_order(&payload).await {
+    //     eprintln!("Failed to push order to queue: {}", e);
+    //     return Err(AppError {
+    //         message: "Failed to process order".to_string(),
+    //         status_code: StatusCode::INTERNAL_SERVER_ERROR,
+    //     });
+    // }
+    // println!("Order pushed to queue: {:?}", payload);
+
+    //  let client = redis::Client::open("redis://127.0.0.1:6379").unwrap();
+    // let mut con = client.get_multiplexed_async_connection().await?;
+    // redis::cmd("SET")
+    //     .arg(&["key2", "bar"])
+    //     .exec_async(&mut con)
+    //     .await.unwrap_err();
+    
+    if let Err(e) = app_state.queue.set_item("bar").await{
+         eprintln!("Failed to set items: {}", e);
+        return  Err(AppError { message: "Failed to set items".to_string(), status_code: StatusCode::BAD_REQUEST });
+    }
 
     let order = OrderResponse {
         order_id: uuid::Uuid::new_v4().to_string(),
@@ -76,7 +93,7 @@ pub struct OrderResponse {
     pub message: String,
 }
 
-#[derive(Debug, Deserialize, Clone)]
+#[derive(Debug, Deserialize, Serialize, Clone)]
 pub struct OrderRequest {
     pub user_id: String,
     pub product_id: String,
@@ -84,7 +101,7 @@ pub struct OrderRequest {
     pub payment: PaymentStatus,
 }
 
-#[derive(Debug, Deserialize, Clone)]
+#[derive(Debug, Deserialize, Serialize, Clone)]
 pub enum PaymentStatus {
     INITIATED,
     PENDING,
