@@ -1,34 +1,39 @@
-use crate::handlers::api::OrderRequest;
+use shared::{OrderRequest};
 use anyhow::{Ok, Result};
-use redis::{AsyncCommands, Client};
+use redis::{AsyncCommands, Client, aio::MultiplexedConnection};
 
 pub struct RedisQueue {
-    client: Client,
+    client: MultiplexedConnection,
     queue_name: String,
 }
 
 impl RedisQueue {
-    pub fn new(redis_url: &str, queue_name: &str) -> Result<Self> {
+    pub async fn new(redis_url: &str, queue_name: &str) -> Result<Self> {
         let client = Client::open(redis_url)?;
+        let con = client.get_multiplexed_async_connection().await?;
         Ok(Self {
-            client,
+            client: con,
             queue_name: queue_name.to_string(),
         })
     }
 
-    pub async fn set_item(&self, item_name: &str) -> Result<()> {
-        let mut con = self.client.get_multiplexed_async_connection().await?;
-        redis::cmd("SET")
-            .arg(&["key2", item_name])
-            .exec_async(&mut con)
-            .await?;
+    // pub async fn set_item(&self, item_name: &str) -> Result<()> {
+    //     // let mut con = self.client.get_multiplexed_async_connection().await?;
+    //     redis::cmd("SET")
+    //         .arg(&["key2", item_name])
+    //         .exec_async( self.client)
+    //         .await?;
 
-        Ok(())
-    }
+    //     Ok(())
+    // }
     pub async fn push_order(&self, order: &OrderRequest) -> Result<()> {
-        let mut conn = self.client.get_multiplexed_async_connection().await?;
+        // let mut conn = self.client.get_multiplexed_async_connection().await?;
+        // let order_json = serde_json::to_string(order)?;
+        // let _: () = &self.client.lpush(&self.queue_name, &order_json).await?;
+        // Ok(())
+        let mut client = self.client.clone();
         let order_json = serde_json::to_string(order)?;
-        let _: () = conn.rpush(&self.queue_name, &order_json).await?;
+        let _: () = client.lpush(&self.queue_name, order_json).await?;
         Ok(())
     }
 

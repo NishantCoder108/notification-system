@@ -17,7 +17,7 @@ async fn main() {
         .init();
 
     let redis_url = std::env::var("REDIS_URL").unwrap_or_else(|_| "redis://127.0.0.1:6379".to_string());
-    let queue = RedisQueue::new(&redis_url, "order_queue").expect("Failed to connect to Redis");
+    let queue = RedisQueue::new(&redis_url, "order_queue").await.expect("Failed to connect to Redis");
 
     let app_state = Arc::new(AppState {
         db: Mutex::new(HashMap::new()),

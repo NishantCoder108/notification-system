@@ -1,57 +1,60 @@
-use std::f64::INFINITY;
-
-use anyhow::{Ok, Result};
-use redis::AsyncCommands;
+// use anyhow::Result;
+use redis::Commands;
 use tracing::{Level, info};
 use tracing_subscriber;
+use shared::OrderRequest;
+use serde_json;
 
 #[tokio::main]
-async fn main() -> Result<()> {
+async fn main() -> redis::RedisResult<()> {
     tracing_subscriber::fmt().with_max_level(Level::INFO).init();
 
     let redis_url =
         std::env::var("REDIS_URL").unwrap_or_else(|_| "redis://127.0.0.1:6379".to_string());
-    let client = redis::Client::open(redis_url).unwrap();
-    let mut con = client.get_multiplexed_async_connection().await?;
-
-    // let client = redis::Client::open("redis://127.0.0.1/")?;
-    // let mut con = client.get_multiplexed_async_connection().await?;
-
-    // let result: (String, String) = redis::cmd("MGET")
-    //     .arg(&["key1", "key2"])
-    //     .query_async(&mut con)
-    //     .await?;
-    // info!("MGET result: {:?}", result);
+    let client = redis::Client::open(redis_url)?;
+    let mut con = client.get_connection()?;
 
     info!("Starting order worker...");
 
-    let mut count: u32 = 0;
-
     loop {
-        // if count >= 5 {
-        //     return Ok(());
-        // }
+        let res: (String, String) = con.brpop("order_queue", 0.0)?;
+        // println!("Worker task: KEY = {:?}, VALUE = {:?}", res.0, res.1);
 
-         let popdata: Option<(String, String)> = con.brpop("order_queue", 90000000.0).await?;
-        let order_queue_data: Vec<String> = con.lrange("order_queue", 0, -1).await?;
-//  let popdata: Option<(String, String)> = con.brpop("order_queue", 360000.0).await?;
-        if order_queue_data.is_empty() {
-            println!("No orders in queue");
-        } else {
-            println!("Orders in queue:");
-            for (index, order) in order_queue_data.iter().enumerate() {
-                println!("  {}: {}", index + 1, order);
+        let order: OrderRequest = serde_json::from_str(&res.1).unwrap_or_else(|e| {
+            println!("Failed to parse order: {}", e);
+            OrderRequest {
+                user_id: String::new(),
+                product_id: String::new(),
+                quantity: 0,
+                payment: shared::PaymentStatus::INITIATED,
             }
-
-
-
-        println!("-------");
-        let popdata: Option<(String, String)> = con.brpop("order_queue", 90000000444444444.0).await?;
-        println!("Popped: {:?}", popdata);
-        }
-
-        count += 1;
+        });
+        println!("Parsed order: {:?}", order);
     }
+
+    //     loop {
+    //         // if count >= 5 {
+    //         //     return Ok(());
+    //         // }
+
+    //          let popdata: Option<(String, String)> = con.brpop("order_queue", 90000000.0).await?;
+    //         let order_queue_data: Vec<String> = con.lrange("order_queue", 0, -1).await?;
+    // //  let popdata: Option<(String, String)> = con.brpop("order_queue", 360000.0).await?;
+    //         if order_queue_data.is_empty() {
+    //             println!("No orders in queue");
+    //         } else {
+    //             println!("Orders in queue:");
+    //             for (index, order) in order_queue_data.iter().enumerate() {
+    //                 println!("  {}: {}", index + 1, order);
+    //             }
+
+    //         println!("-------");
+    //         let popdata: Option<(String, String)> = con.brpop("order_queue", 90000000444444444.0).await?;
+    //         println!("Popped: {:?}", popdata);
+    //         }
+
+    //         count += 1;
+    //     }
 
     // Ok(())
 

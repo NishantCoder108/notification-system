@@ -4,13 +4,11 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use redis::AsyncCommands;
-use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::sync::Arc;
-
+use shared::{HealthResponse, OrderRequest, OrderResponse, AppError};
 use crate::AppState;
-// use time_library::Timestamp;
+
 
 pub async fn health_check() -> Result<Json<HealthResponse>, AppError> {
     //check db connection
@@ -62,14 +60,6 @@ pub async fn create_order(
     }
     println!("Order pushed to queue: {:?}", payload);
 
-    // if let Err(e) = app_state.queue.set_item("bar").await {
-    //     eprintln!("Failed to set items: {}", e);
-    //     return Err(AppError {
-    //         message: "Failed to set items".to_string(),
-    //         status_code: StatusCode::BAD_REQUEST,
-    //     });
-    // }
-
     let order = OrderResponse {
         order_id: uuid::Uuid::new_v4().to_string(),
         status: "created".to_string(),
@@ -79,53 +69,53 @@ pub async fn create_order(
     Ok(Json(order))
 }
 
-#[derive(Serialize)]
-pub struct HealthResponse {
-    pub status: String,
-    pub service: String,
-}
+// #[derive(Serialize)]
+// pub struct HealthResponse {
+//     pub status: String,
+//     pub service: String,
+// }
 
-#[derive(Serialize)]
-pub struct OrderResponse {
-    pub order_id: String,
-    pub status: String,
-    pub message: String,
-}
+// #[derive(Serialize)]
+// pub struct OrderResponse {
+//     pub order_id: String,
+//     pub status: String,
+//     pub message: String,
+// }
 
-#[derive(Debug, Deserialize, Serialize, Clone)]
-pub struct OrderRequest {
-    pub user_id: String,
-    pub product_id: String,
-    pub quantity: u32,
-    pub payment: PaymentStatus,
-}
+// #[derive(Debug, Deserialize, Serialize, Clone)]
+// pub struct OrderRequest {
+//     pub user_id: String,
+//     pub product_id: String,
+//     pub quantity: u32,
+//     pub payment: PaymentStatus,
+// }
 
-#[derive(Debug, Deserialize, Serialize, Clone)]
-pub enum PaymentStatus {
-    INITIATED,
-    PENDING,
-    COMPLETED,
-    FAILED,
-}
+// #[derive(Debug, Deserialize, Serialize, Clone)]
+// pub enum PaymentStatus {
+//     INITIATED,
+//     PENDING,
+//     COMPLETED,
+//     FAILED,
+// }
 
-#[derive(Debug)]
-pub struct AppError {
-    pub message: String,
-    pub status_code: StatusCode,
-}
+// #[derive(Debug)]
+// pub struct AppError {
+//     pub message: String,
+//     pub status_code: StatusCode,
+// }
 
-impl IntoResponse for AppError {
-    fn into_response(self) -> Response {
-        let status_code = self.status_code;
-        let message = self.message.clone();
+// impl IntoResponse for AppError {
+//     fn into_response(self) -> Response {
+//         let status_code = self.status_code;
+//         let message = self.message.clone();
 
-        (
-            status_code,
-            Json(json!({
-                "message": message,
-                "status_code": status_code.as_u16()
-            })),
-        )
-            .into_response()
-    }
-}
+//         (
+//             status_code,
+//             Json(json!({
+//                 "message": message,
+//                 "status_code": status_code.as_u16()
+//             })),
+//         )
+//             .into_response()
+//     }
+// }
