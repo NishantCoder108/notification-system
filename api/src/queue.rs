@@ -32,24 +32,24 @@ impl RedisQueue {
         Ok(())
     }
 
-    pub async fn pop_order(&self) -> Result<Option<OrderRequest>> {
-        let mut conn = self.client.get_multiplexed_async_connection().await?;
-        let order_json: Option<String> = conn.lpop(&self.queue_name, None).await?;
+    // pub async fn pop_order(&self) -> Result<Option<OrderRequest>> {
+    //     let mut conn = self.client.get_multiplexed_async_connection().await?;
+    //     let order_json: Option<String> = conn.lpop(&self.queue_name, None).await?;
 
-        match order_json {
-            Some(json) => {
-                let order: OrderRequest = serde_json::from_str(&json)?;
-                Ok(Some(order))
-            }
-            None => Ok(None),
-        }
-    }
+    //     match order_json {
+    //         Some(json) => {
+    //             let order: OrderRequest = serde_json::from_str(&json)?;
+    //             Ok(Some(order))
+    //         }
+    //         None => Ok(None),
+    //     }
+    // }
 
-    pub async fn get_queue_length(&self) -> Result<i64> {
-        let mut conn = self.client.get_multiplexed_async_connection().await?;
-        let length: i64 = conn.llen(&self.queue_name).await?;
-        Ok(length)
-    }
+    // pub async fn get_queue_length(&self) -> Result<i64> {
+    //     let mut conn = self.client.get_multiplexed_async_connection().await?;
+    //     let length: i64 = conn.llen(&self.queue_name).await?;
+    //     Ok(length)
+    // }
 }
 
 // Worker function to process orders from the queue
