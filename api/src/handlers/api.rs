@@ -1,10 +1,13 @@
-use std::sync::Arc;
-use redis::AsyncCommands;
 use axum::{
-    Json, debug_handler, extract::State, http::StatusCode, response::{IntoResponse, Response}
+    Json, debug_handler,
+    extract::State,
+    http::StatusCode,
+    response::{IntoResponse, Response},
 };
+use redis::AsyncCommands;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
+use std::sync::Arc;
 
 use crate::AppState;
 // use time_library::Timestamp;
@@ -50,26 +53,22 @@ pub async fn create_order(
     }
 
     //send notification to message queue
-    // if let Err(e) = app_state.queue.push_order(&payload).await {
-    //     eprintln!("Failed to push order to queue: {}", e);
+    if let Err(e) = app_state.queue.push_order(&payload).await {
+        eprintln!("Failed to push order to queue: {}", e);
+        return Err(AppError {
+            message: "Failed to process order".to_string(),
+            status_code: StatusCode::INTERNAL_SERVER_ERROR,
+        });
+    }
+    println!("Order pushed to queue: {:?}", payload);
+
+    // if let Err(e) = app_state.queue.set_item("bar").await {
+    //     eprintln!("Failed to set items: {}", e);
     //     return Err(AppError {
-    //         message: "Failed to process order".to_string(),
-    //         status_code: StatusCode::INTERNAL_SERVER_ERROR,
+    //         message: "Failed to set items".to_string(),
+    //         status_code: StatusCode::BAD_REQUEST,
     //     });
     // }
-    // println!("Order pushed to queue: {:?}", payload);
-
-    //  let client = redis::Client::open("redis://127.0.0.1:6379").unwrap();
-    // let mut con = client.get_multiplexed_async_connection().await?;
-    // redis::cmd("SET")
-    //     .arg(&["key2", "bar"])
-    //     .exec_async(&mut con)
-    //     .await.unwrap_err();
-    
-    if let Err(e) = app_state.queue.set_item("bar").await{
-         eprintln!("Failed to set items: {}", e);
-        return  Err(AppError { message: "Failed to set items".to_string(), status_code: StatusCode::BAD_REQUEST });
-    }
 
     let order = OrderResponse {
         order_id: uuid::Uuid::new_v4().to_string(),
