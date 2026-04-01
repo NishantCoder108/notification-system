@@ -2,6 +2,8 @@
 
 This is a Rust-based notification system that accepts order requests through an API, pushes email jobs into Redis, and lets a worker send real emails asynchronously over SMTP.
 
+![Architecture Diagram](./architecture.png)
+
 ## Architecture
 
 - **API Server**: Accepts order requests, validates input, and creates email jobs
@@ -36,11 +38,13 @@ This project loads variables automatically from a root `.env` file using `dotenv
 ### Running the System
 
 1. **Start Redis** (if not already running):
+
    ```bash
    redis-server
    ```
 
 2. **Configure `.env`**:
+
    ```bash
    REDIS_URL=redis://127.0.0.1:6379
 
@@ -53,9 +57,11 @@ This project loads variables automatically from a root `.env` file using `dotenv
    ```
 
 3. **Run the API Server**:
+
    ```bash
    cargo run -p api
    ```
+
    The server will start on `http://127.0.0.1:3000`
 
 4. **Run the Worker** (in a separate terminal):
@@ -86,6 +92,7 @@ notification-system/
 ## API Endpoints
 
 ### Create Order
+
 ```bash
 POST /orders
 Content-Type: application/json
@@ -100,6 +107,7 @@ Content-Type: application/json
 ```
 
 ### Health Check
+
 ```bash
 GET /health
 ```
@@ -121,12 +129,13 @@ The Redis queue implementation provides:
 ## Example Usage
 
 1. Create an order:
+
    ```bash
    curl -X POST http://127.0.0.1:3000/orders \
      -H "Content-Type: application/json" \
      -d '{
        "user_id": "user123",
-       "product_id": "product456", 
+       "product_id": "product456",
        "quantity": 1,
        "payment": "COMPLETED",
        "email": "customer@example.com"
