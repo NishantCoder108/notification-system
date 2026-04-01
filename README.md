@@ -1,12 +1,12 @@
 # Notification System with Redis Queue
 
-This is a Rust-based notification system that uses Redis as a message queue for processing orders asynchronously.
+This is a Rust-based notification system that accepts order requests through an API, pushes email jobs into Redis, and lets a worker send real emails asynchronously over SMTP.
 
 ## Architecture
 
-- **API Server**: Handles HTTP requests and pushes orders to Redis queue
-- **Redis Queue**: Stores orders for asynchronous processing  
-- **Worker**: Separate process that processes orders from the queue
+- **API Server**: Accepts order requests, validates input, and creates email jobs
+- **Redis Queue**: Stores email jobs for asynchronous processing
+- **Worker**: Pops email jobs from Redis and sends them through SMTP
 
 ## Setup
 
@@ -18,6 +18,20 @@ This is a Rust-based notification system that uses Redis as a message queue for 
 ### Environment Variables
 
 - `REDIS_URL`: Redis connection URL (default: `redis://127.0.0.1:6379`)
+- `SMTP_HOST`: SMTP server hostname used by the worker
+- `SMTP_PORT`: SMTP server port used by the worker
+- `SMTP_USERNAME`: SMTP username for authentication
+- `SMTP_PASSWORD`: SMTP password for authentication
+- `SMTP_FROM_EMAIL`: Sender email address used by the worker
+- `SMTP_FROM_NAME`: Optional sender display name
+
+### Local Configuration
+
+This project loads variables automatically from a root `.env` file using `dotenvy`.
+
+1. Copy `.env.example` to `.env` if needed.
+2. Fill in your SMTP credentials.
+3. Start the API and worker normally with `cargo run`.
 
 ### Running the System
 
@@ -26,13 +40,25 @@ This is a Rust-based notification system that uses Redis as a message queue for 
    redis-server
    ```
 
-2. **Run the API Server**:
+2. **Configure `.env`**:
+   ```bash
+   REDIS_URL=redis://127.0.0.1:6379
+
+   SMTP_HOST=sandbox.smtp.mailtrap.io
+   SMTP_PORT=587
+   SMTP_USERNAME=your-smtp-username
+   SMTP_PASSWORD=your-smtp-password
+   SMTP_FROM_EMAIL=orders@example.com
+   SMTP_FROM_NAME=Order Bot
+   ```
+
+3. **Run the API Server**:
    ```bash
    cargo run -p api
    ```
    The server will start on `http://127.0.0.1:3000`
 
-3. **Run the Worker** (in a separate terminal):
+4. **Run the Worker** (in a separate terminal):
    ```bash
    cargo run -p worker
    ```
@@ -68,7 +94,8 @@ Content-Type: application/json
   "user_id": "user123",
   "product_id": "product456",
   "quantity": 2,
-  "payment": "COMPLETED"
+  "payment": "COMPLETED",
+  "email": "customer@example.com"
 }
 ```
 
@@ -79,22 +106,17 @@ GET /health
 
 ## How It Works
 
-1. When an order is created via the API, it's:
-   - Stored in the in-memory database
-   - Pushed to the Redis queue (`order_queue`)
-
-2. The worker process (running separately) continuously:
-   - Pops orders from the queue
-   - Processes them (simulated with a 2-second delay)
-   - Logs the processing result
+1. A client sends `POST /orders` with order details and the recipient email address.
+2. The API validates the request and stores it in the in-memory database.
+3. The API converts the order into an `EmailJob` and pushes it to the Redis queue `email_queue`.
+4. The worker blocks on Redis, pops the next email job, and builds an SMTP message.
+5. The worker sends the email to the client-provided address and logs the result.
 
 ## Queue Operations
 
 The Redis queue implementation provides:
 
-- `push_order(order)`: Add an order to the queue
-- `pop_order()`: Remove and return the next order from the queue
-- `get_queue_length()`: Get the current queue size
+- `push_email_job(job)`: Add an email job to the queue
 
 ## Example Usage
 
@@ -106,11 +128,40 @@ The Redis queue implementation provides:
        "user_id": "user123",
        "product_id": "product456", 
        "quantity": 1,
-       "payment": "COMPLETED"
+       "payment": "COMPLETED",
+       "email": "customer@example.com"
      }'
    ```
 
-2. Watch the worker terminal to see the order being processed
+2. Watch the worker terminal to see the email job being delivered.
+
+### Example Email Notification
+
+The worker currently sends an order confirmation email in this format:
+
+```text
+Hello ketu101,
+
+Your order has been created successfully.
+
+Order ID: 853a0135-4bef-438f-923e-0e19dbe3b4cc
+Product ID: 245kj452k35j2k3
+Quantity: 1
+Payment Status: INITIATED
+```
+
+## Testing Real Email Delivery
+
+1. Put valid SMTP credentials into `.env`.
+2. Start Redis with `redis-server`.
+3. Run the worker with `cargo run -p worker`.
+4. Run the API with `cargo run -p api`.
+5. Send a `POST /orders` request using a real email address you control.
+6. Confirm two things:
+   - The worker logs `Email sent`
+   - The email arrives in the inbox
+
+For safe end-to-end testing, Mailtrap is a good first option because it captures real SMTP traffic without sending to external inboxes. Once that works, switch the same `.env` fields to your real provider credentials and test with an actual recipient address.
 
 ## Development
 
@@ -135,6 +186,9 @@ cargo test -p api
 
 # Test worker
 cargo test -p worker
+
+# Test the whole workspace
+cargo test
 ```
 
 ### Adding New Queue Types
@@ -151,10 +205,10 @@ You can monitor the queue using Redis CLI:
 
 ```bash
 # Check queue length
-redis-cli LLEN order_queue
+redis-cli LLEN email_queue
 
 # View all items in queue
-redis-cli LRANGE order_queue 0 -1
+redis-cli LRANGE email_queue 0 -1
 ```
 
 ## Benefits of Separate Worker Process
