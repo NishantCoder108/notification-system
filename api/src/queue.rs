@@ -1,6 +1,6 @@
-use anyhow::{Ok, Result};
+use anyhow::Result;
 use redis::{AsyncCommands, Client, aio::MultiplexedConnection};
-use shared::OrderRequest;
+use shared::EmailJob;
 
 pub struct RedisQueue {
     client: MultiplexedConnection,
@@ -16,10 +16,10 @@ impl RedisQueue {
             queue_name: queue_name.to_string(),
         })
     }
-    pub async fn push_order(&self, order: &OrderRequest) -> Result<()> {
+    pub async fn push_email_job(&self, job: &EmailJob) -> Result<()> {
         let mut client = self.client.clone();
-        let order_json = serde_json::to_string(order)?;
-        let _: () = client.lpush(&self.queue_name, order_json).await?;
+        let job_json = serde_json::to_string(job)?;
+        let _: () = client.lpush(&self.queue_name, job_json).await?;
         Ok(())
     }
 }

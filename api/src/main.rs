@@ -1,23 +1,30 @@
 use axum::{
-    routing::{get, post},
     Router,
+    routing::{get, post},
 };
-use std::{collections::HashMap, net::SocketAddr, sync::{Arc, Mutex}};
+use shared::EMAIL_QUEUE_NAME;
+use std::{
+    collections::HashMap,
+    net::SocketAddr,
+    sync::{Arc, Mutex},
+};
 use tokio::net::TcpListener;
-use tracing::{info, Level};
+use tracing::{Level, info};
 use tracing_subscriber;
 
-use api::{AppState, RedisQueue};
 use api::handlers::api::*;
+use api::{AppState, RedisQueue};
 
 #[tokio::main]
 async fn main() {
-    tracing_subscriber::fmt()
-        .with_max_level(Level::INFO)
-        .init();
+    let _ = dotenvy::dotenv();
+    tracing_subscriber::fmt().with_max_level(Level::INFO).init();
 
-    let redis_url = std::env::var("REDIS_URL").unwrap_or_else(|_| "redis://127.0.0.1:6379".to_string());
-    let queue = RedisQueue::new(&redis_url, "order_queue").await.expect("Failed to connect to Redis");
+    let redis_url =
+        std::env::var("REDIS_URL").unwrap_or_else(|_| "redis://127.0.0.1:6379".to_string());
+    let queue = RedisQueue::new(&redis_url, EMAIL_QUEUE_NAME)
+        .await
+        .expect("Failed to connect to Redis");
 
     let app_state = Arc::new(AppState {
         db: Mutex::new(HashMap::new()),
